@@ -4,24 +4,62 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#fcfbf6">
+<meta name="description" content="Pass project briefs between trusted partners, keep private notes and track follow-ups. A free, local-first referral desk.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Relaydesk · Referral workspace</title>
+<title>Relaydesk · Referral desk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect rx='8' width='32' height='32' fill='%2311453e'/%3E%3Cpath fill='%23fff7dd' d='M3 14 29 5 20 27 15 18 25 9 12 16Z'/%3E%3C/svg%3E">
 <style>/*STYLE*/</style>
 </head>
 <body>
 <header><div class="wrap top">
-<div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#5745ed"/><path d="M6 21 16 8h8L14 21zm6 7 10-13h8L20 28z" fill="white"/></svg>Relaydesk</div>
-<nav id="nav"></nav>
-<div class="right"><button id="workspace"></button><button id="help" class="icon" aria-label="How it works"></button></div>
+<div class="brand"><svg width="41" height="38" viewBox="0 0 44 40" aria-hidden="true">
+<path fill="#12483d" d="M1 15 43 2 29 38 20 22 37 7 15 19Z"/><path fill="#ed592f" d="M15 23 20 31 12 35Z"/></svg>Relaydesk</div>
+<nav id="nav" aria-label="Main"></nav>
+<div class="right"><button id="workspace"></button><button id="help" class="icon" aria-label="How it works" title="How it works"></button><button id="settings" class="icon" aria-label="Tools and backup" title="Tools and backup"></button></div>
 </div></header>
 <main class="wrap">
-<div class="head"><div><h1 id="title"></h1><div id="subtitle"></div></div><div class="actions">
-<button id="receive"></button><button id="create" class="primary"></button></div></div>
-<div id="summary"></div>
-<div id="tools"><div id="tabs"></div><label class="search"><span id="glass"></span><input type="search" id="query" placeholder="Search referrals" aria-label="Search"></label><button id="filters"></button><button id="export" title="Export CSV" class="icon" aria-label="Export CSV"></button></div>
+<div class="head"><h1 id="title"></h1><div class="actions"><button id="receive"></button><button id="create" class="primary"></button></div></div>
+<div class="spread" id="spread">
+<div class="ledger">
+<div id="tools"><div id="tabs" aria-label="Direction"></div><label class="search"><span id="glass"></span><input type="search" id="query" placeholder="Search" aria-label="Search referrals" autocomplete="off"></label><button id="filters" class="icon" aria-label="Filter and sort" title="Filter and sort"></button><button id="layout" class="icon"></button></div>
+<div id="scope"></div>
 <div id="content"></div>
-<footer><span id="foot"></span><button class="plain" id="switch"></button></footer>
+</div>
+<aside>
+<div class="postcard">
+<svg viewBox="0 0 400 286" preserveAspectRatio="none" class="scenery" aria-hidden="true">
+<defs>
+<pattern id="lines" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 1H4" stroke="#1a5045" stroke-width=".65" opacity=".34"/></pattern>
+<pattern id="shade" width="5" height="5" patternTransform="rotate(40)" patternUnits="userSpaceOnUse"><path d="M0 0V5" stroke="#faf2c6" stroke-width="1.2" opacity=".5"/></pattern>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="3" stitchTiles="stitch"/></filter>
+<g id="fir" fill="#0b413b"><path d="M-1 0h2v-12l12 4-7-9 4 1-6-9 4 1-5-8 3 1-4-7 2 1L0-51l-4 14 2-1-5 9 4-2-6 9 5-2-8 10 6-2-9 10 14-6Z"/></g>
+<g id="cloud" fill="#fffce2"><path d="M0 0Q4-8 15-7Q24-23 40-10Q53-12 55-5L72 0Z"/><rect x="12" y="3" width="33" height="1.4"/></g>
+</defs>
+<path fill="#c7e1d7" d="M0 0h400v286H0z"/>
+<path d="M0 132Q204 153 400 98V286H0Z" fill="#dae7cd"/>
+<circle cx="302" cy="155" r="50" fill="#fc7148"/>
+<use href="#cloud" x="314" y="137"/><use href="#cloud" transform="translate(185 160) scale(.65)"/><use href="#cloud" transform="translate(15 155) scale(.84)"/>
+<path d="M0 185 62 169 111 187 147 171 187 183 226 159 279 186 334 156 400 171V286H0Z" fill="#8ebab0"/>
+<path d="M0 185 62 169 111 187 147 171 187 183 226 159 279 186 334 156 400 171V286H0Z" fill="url(#lines)"/>
+<path fill="#518f80" d="M0 162 40 168 117 203 169 191 224 204 325 180 400 138V286H0Z"/>
+<path d="m199 215 123-28 78-49v90H199Z" fill="url(#shade)"/>
+<path d="M0 185Q85 192 166 223L243 211Q304 209 400 167V286H0Z" fill="#236958"/>
+<path d="M117 221 261 216 217 221Q187 224 232 229Q334 236 255 247T222 286H112Q95 258 209 245T199 231Q137 225 172 223Z" fill="#f5edbd"/>
+<path fill="#104b41" d="M0 211Q78 217 176 249L80 286H0ZM400 204Q286 253 211 261L169 286H400Z"/>
+<path fill="url(#shade)" d="M0 216Q76 227 160 251L73 286H0Z"/>
+<use href="#fir" transform="translate(34 262) scale(1.52)"/><use href="#fir" transform="translate(9 260) scale(1.2)"/><use href="#fir" transform="translate(58 258) scale(.88)"/><use href="#fir" transform="translate(86 258) scale(.67)"/><use href="#fir" transform="translate(380 247) scale(1.51)"/><use href="#fir" transform="translate(354 253) scale(1.13)"/><use href="#fir" transform="translate(331 257) scale(.84)"/><use href="#fir" transform="translate(313 258) scale(.58)"/>
+<path fill="#0b413b" d="M0 250Q60 249 111 268L79 286H0ZM400 233Q318 240 243 286H400Z"/>
+<path fill="none" d="M-10 151C88 114 111 216 181 179S210 101 186 127 247 175 293 76" stroke="#153e38" stroke-width="1.65" stroke-dasharray="5 6" stroke-linecap="round"/>
+<g stroke="#163f36" stroke-width="1.8" stroke-linejoin="round" transform="rotate(-9 307 58)"><path fill="#fffcdf" d="M251 48 361 27 309 100 297 67Z"/><path d="m297 67 64-40-74 36-4 22Z" fill="#79aa99"/><path fill="#153e38" d="m283 85 17-11-3-7Z"/></g>
+<path filter="url(#grain)" opacity=".22" d="M0 0H400V286H0Z"/>
+</svg>
+<div id="summary"></div></div>
+<div id="next"></div>
+</aside>
+</div>
+<footer><span id="foot"></span><div><button class="plain" id="switch"></button><button class="plain" id="feedback">Feedback</button><button class="plain" id="about">v1.1.0</button></div></footer>
 </main>
-<dialog id="modal"></dialog><div id="toast" role="status" hidden></div>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog><div id="toast" role="status" hidden></div>
 <script>/*APP*/</script>
 </body></html>

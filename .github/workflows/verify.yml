@@ -1,0 +1,23 @@
+name: Check Relaydesk
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node build.js
+      - name: Check that the published app matches the source
+        run: git diff --exit-code -- index.html
+      - run: node --test test.js
