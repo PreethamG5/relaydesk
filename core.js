@@ -9,7 +9,7 @@ function packet(row) {
   return row.sent ? {v:1,id,title,service,budget,brief,from,to} : {v:1,id,stage}
 }
 function unpack(text) {
-  const code = text.match(/RD1\.([A-Za-z0-9_-]+)/)?.[1]
+  const code = [...text.matchAll(/RD1\.([A-Za-z0-9_-]+)/g)].at(-1)?.[1]
   check(code && code.length <= 8000,'Paste the complete message or Relaydesk code.')
   let p
   try {
@@ -54,3 +54,50 @@ function csv(rows) {
   )].map(line=>line.map(quote).join(',')).join('\r\n')
 }
 if(typeof module!=='undefined') module.exports={packet,encode,unpack,reconcile,csv}
+
+// Dates are local calendar days. No background scheduling or timezone conversion.
+function dayKey(d=new Date()){
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+}
+function validDay(s){
+  const d=new Date(s+'T12:00:00')
+  return typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(+d) && dayKey(d)===s
+}
+function queueFor(list,day=dayKey()){
+  return list.filter(r=>['Pending','Accepted'].includes(r.stage) &&
+    (r.due || (!r.sent && r.stage==='Pending'))).sort((a,b)=>(a.due||day).localeCompare(b.due||day)||a.updated-b.updated)
+}
+function totals(list){
+  const sum=items=>items.reduce((x,r)=>x+r.budget,0)
+  const opened=list.filter(r=>['Pending','Accepted'].includes(r.stage))
+  return {count:list.length,open:opened.length,value:sum(opened),won:sum(list.filter(r=>r.stage==='Won')),
+    sent:list.filter(r=>r.sent).length,received:list.filter(r=>!r.sent).length,
+    wins:list.filter(r=>r.stage==='Won').length,partners:new Set(list.map(r=>r.sent?r.to:r.from)).size}
+}
+function archive(data){
+  return JSON.stringify({format:'relaydesk/1',savedAt:new Date().toISOString(),rows:data},null,2)
+}
+function recover(text,existing){
+  const file=JSON.parse(text)
+  const error='Choose an unmodified Relaydesk backup.'
+  check(file?.format==='relaydesk/1' && Array.isArray(file.rows),error)
+  const time=t=>Number.isSafeInteger(t)&&t>0&&t<8640000000000000
+  const seen=new Set()
+  const parsed=file.rows.map(r=>{
+    check(r && typeof r==='object' && typeof r.sent==='boolean' && stages.includes(r.stage) &&
+      time(r.updated) && typeof r.note==='string' && r.note.length<=500 &&
+      Array.isArray(r.history) && r.history.length>0 && !seen.has(r.id),error)
+    seen.add(r.id)
+    if(r.due)check(validDay(r.due),error)
+    const fields=unpack(encode({...r,sent:true}))
+    const history=r.history.map(h=>{
+      check(h && stages.includes(h.stage) && time(h.updated),error)
+      return {stage:h.stage,updated:h.updated}
+    })
+    return {...fields,sent:r.sent,stage:r.stage,note:r.note,updated:r.updated,due:r.due||'',history}
+  })
+  const ids=new Set(existing.map(r=>r.id))
+  const fresh=parsed.filter(r=>!ids.has(r.id))
+  return {fresh,skipped:parsed.length-fresh.length}
+}
+if(typeof module!=='undefined') Object.assign(module.exports,{archive,recover,totals,dayKey,queueFor,validDay})

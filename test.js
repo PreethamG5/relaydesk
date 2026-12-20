@@ -41,7 +41,7 @@ test('the board starts with samples, isolates real work and renders imported tex
   const vm=require('node:vm')
   const script=require('node:fs').readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0]
   const elements={}, storage=new Map()
-  const context=vm.createContext({window:{},document:{getElementById:id=>elements[id]??={value:'',close(){}}},
+  const context=vm.createContext({window:{},document:{getElementById:id=>elements[id]??={value:'',close(){},setAttribute(){}}},
     crypto,location:{hash:''},console,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}})
   const run=code=>vm.runInContext(code,context)
   run(script)
@@ -55,4 +55,35 @@ test('the board starts with samples, isolates real work and renders imported tex
   assert.doesNotMatch(elements.content.innerHTML,/img src=x/)
   run('switchMode();navigate("Activity")')
   assert.match(elements.content.innerHTML,/Pending/)
+})
+
+const {recover,archive,totals,validDay,queueFor}=require('./core')
+const saved={...row,due:'2027-02-11',history:[{stage:'Pending',updated:row.updated}]}
+test('restore preserves private notes, history and follow-ups without overwriting a newer project',()=>{
+  assert.deepEqual(recover(archive([saved]),[]).fresh,[saved])
+  assert.deepEqual(recover(archive([saved]),[{...saved,note:'later'}]),{fresh:[],skipped:1})
+  assert.equal(unpack(encode(saved)).due,undefined)
+})
+test('a legacy project without a follow-up restores',()=>{
+  const prior={...saved};delete prior.due
+  assert.equal(recover(archive([prior]),[]).fresh[0].due,'')
+  assert.equal(unpack(encode(prior)).title,prior.title)
+})
+test('invalid files, duplicate IDs and invalid dates are rejected before import',()=>{
+  for (const text of ['{}','no',archive([saved,saved]),archive([{...saved,history:null}]),archive([{...saved,due:'2025-02-29'}]),archive([{...saved,stage:'oops'}])])
+    assert.throws(()=>recover(text,[]))
+  assert.ok(validDay('2028-02-29'))
+})
+test('pending replies and scheduled follow-ups are ordered, closed work disappears',()=>{
+ const day='2027-02-10', old={...saved,due:'2027-02-09'}
+ assert.deepEqual(queueFor([saved,incoming,{...old,stage:'Won'},old,row],day),[old,incoming,saved])
+})
+test('desk totals distinguish estimates for open and won work',()=>{
+  const t=totals([saved,{...incoming,stage:'Won'},{...incoming,stage:'Passed'}])
+  assert.equal(t.value,row.budget)
+  assert.equal(t.won,row.budget)
+  assert.equal(t.received,2)
+})
+test('a code-like substring in a project brief cannot shadow the appended handoff',()=>{
+  assert.equal(unpack('RD1.invalid followed by '+encode(saved)).title,saved.title)
 })

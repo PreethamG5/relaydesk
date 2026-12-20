@@ -43,14 +43,14 @@ const samples=()=>[
  ['Go-to-market strategy','Consulting',65000,'Peak Advisory',false,3,'Develop a channel strategy for a new subscription service.']
 ].map(([title,service,budget,name,sent,s,brief],i)=>{
   let updated=Date.now()-i*86400000
-  return {id:crypto.randomUUID(),title,service,budget,brief,sent,from:sent?'Mint Studio':name,to:sent?name:'Mint Studio',stage:stages[s],updated,note:'',history:[{stage:stages[s],updated}]}
+  return {due:i===0?dayKey():i===3?dayKey(new Date(Date.now()+86400000)):'',id:crypto.randomUUID(),title,service,budget,brief,sent,from:sent?'Mint Studio':name,to:sent?name:'Mint Studio',stage:stages[s],updated,note:'',history:[{stage:stages[s],updated}]}
 })
 let mode='demo',rows=[],page='Referrals',direction='All',service='',order='Recent',timer
 const demo=()=>mode==='demo'
 const modal=$('modal')
 function load(){
   rows=JSON.parse(localStorage.getItem(db+mode)) || (demo()?samples():[])
-  localStorage.setItem(db+mode,JSON.stringify(rows))
+  if(!localStorage.getItem(db+mode))localStorage.setItem(db+mode,JSON.stringify(rows))
 }
 function save(next){
   try {localStorage.setItem(db+mode,JSON.stringify(next))}
@@ -62,7 +62,8 @@ function save(next){
 }
 function put(row){
   const updated=Date.now()
-  const history=[...(row.history||[]),{stage:row.stage,updated}]
+  const history=[...(row.history||[])]
+  if(history.at(-1)?.stage!==row.stage)history.push({stage:row.stage,updated})
   return save([{...row,updated,history},...rows.filter(r=>r.id!==row.id)])
 }
 function toast(msg){
@@ -72,70 +73,113 @@ function toast(msg){
   timer=setTimeout(()=>el.hidden=true,3600)
 }
 function show(title,html,action,submit){
-  modal.innerHTML=`<form><div class="row"><h2>${esc(title)}</h2><button type="button" class="icon plain" id="close" aria-label="Close">${icon('close')}</button></div>${html}<div role="status" id="notice" hidden></div>${action?`<button class="primary wide">${action}</button>`:''}</form>`
+  modal.innerHTML=`<form><div class="row"><h2 id="dialogTitle">${esc(title)}</h2><button type="button" class="icon plain" id="close" aria-label="Close">${icon('close')}</button></div>${html}<div role="status" id="notice" hidden></div>${action?`<button class="primary wide">${action}</button>`:''}</form>`
   $('close').onclick=()=>modal.close()
   modal.querySelector('form').onsubmit=e=>{
     e.preventDefault()
     if(submit)submit(Object.fromEntries(new FormData(e.target)))
   }
   if(!modal.open)modal.showModal()
+  else modal.querySelector('input:not([type=checkbox]),textarea,select,button')?.focus()
   modal.scrollTop=0
 }
 function navigate(p){
-  page=p;direction='All';service='';order='Recent';$('query').value='';render()
+  stage='';page=p;direction='All';service='';order='Recent';$('query').value='';render()
 }
 function switchMode(){
   mode=demo()?'mine':'demo'
   localStorage.setItem(db+'mode',mode)
   modal.close();load();navigate('Referrals')
 }
+
+Object.assign(paths,{
+  Referrals:'M3 5H21V19H3ZM3 6L12 13 21 6',
+  settings:'M4 6h16M4 12h16M4 18h16',
+  list:'M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2',
+  grid:'M3 4h7v16H3zM14 4h7v10h-7z',
+  back:'M4 8v12h16V8M3 4h18v4H3zM9 12h6',
+  note:'M4 4h16v13H9l-5 4Z M8 9h8M8 12h5',
+  flag:'M5 22V4Q8 2 13 4T21 4V14Q17 16 13 14T5 14'
+})
+let stage='',board=false
+const statusTag=r=>`<span class="status d${stages.indexOf(r.stage)}"><i></i>${r.stage}</span>`
+const art=[
+  '<g fill="#ad3d20">'+Array.from({length:8},(_,i)=>`<ellipse cx="20" cy="11.7" rx="4.2" ry="7.6" transform="rotate(${45*i} 20 20)"/>`).join('')+'</g><circle cx="20" cy="20" r="4" fill="#ffdd86"/>',
+  '<g fill="none" stroke="#1d507c" stroke-width="2.6"><path d="M5 35V20a15 15 0 1 1 30 0v15M10 35V20a10 10 0 1 1 20 0v15M15 35V20a5 5 0 1 1 10 0v15M20 35V20"/></g>',
+  '<circle cx="20" cy="20" r="9" fill="#be540b"/><path stroke="#be540b" stroke-width="3" d="M20 2v36M2 20h36M7 7l26 26M7 33 33 7M13 3l14 34M3 27 37 13M3 13l34 14M13 37 27 3"/>',
+  '<path fill="#505593" d="M3 3a17 17 0 0 1 17 17A17 17 0 0 1 3 3M37 3A17 17 0 0 1 20 20 17 17 0 0 1 37 3M3 37a17 17 0 0 1 17-17A17 17 0 0 1 3 37M37 37a17 17 0 0 1-17-17A17 17 0 0 1 37 37"/>',
+  '<path fill="#195949" d="M3 34 14 7l5 11-7 16Zm12 0L27 5l11 29Z"/><circle cx="6" cy="9" r="4" fill="#f0693c"/>',
+  '<g stroke="#723845" stroke-width="3" fill="none"><circle cx="16" cy="16" r="12"/><circle cx="24" cy="24" r="12"/></g>'
+]
+function stamp(r){
+  const i=services.indexOf(r.service)
+  return `<span class="stamp c${i}" aria-hidden="true"><svg viewBox="0 0 40 40">${art[i]}</svg></span>`
+}
 function avatar(name){
   const initials=name.trim().split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase()
   return `<b class="avatar c${name.charCodeAt(0)%6}">${esc(initials)}</b>`
 }
 function card(r){
-  return `<button class="card" data-id="${r.id}" draggable="true">
-   <span class="row"><span class="tag c${services.indexOf(r.service)}">${icon(r.service,15)}${r.service}</span><span class="direction">${icon(r.sent?'sent':'received',14)}${r.sent?'Sent':'Received'}</span></span>
-   <strong>${esc(r.title)}</strong><span class="amount">${r.budget?money(r.budget):'Budget open'}</span>
-   <span class="row meta"><span>${avatar(partner(r))}${esc(partner(r))}</span>${date(r.updated)}</span>
+  const route=`${icon(r.sent?'sent':'received',15)}${r.sent?'To':'From'} ${esc(partner(r))}`
+  return `<button class="card" data-id="${r.id}" draggable="${board}">
+   ${stamp(r)}<span class="project"><strong>${esc(r.title)}</strong><small>${r.service}<span class="updated"> · ${date(r.updated)}</span></small></span>
+   <span class="route">${route}</span>
+   <span class="amount">${r.budget?money(r.budget):'Open'}</span>
+   ${statusTag(r)}
   </button>`
 }
 function filtered(){
   const q=$('query').value.trim().toLowerCase()
-  return rows.filter(r=>(direction==='All'||r.sent===(direction==='Sent'))&&(!service||service===r.service)&&
+  return rows.filter(r=>(direction==='All'||r.sent===(direction==='Sent'))&&(!service||service===r.service)&&(!stage||r.stage===stage)&&
   [r.from,r.to,r.title,r.brief,r.service,r.stage].join(' ').toLowerCase().includes(q))
     .sort((a,b)=>order==='Recent'?b.updated-a.updated:b.budget-a.budget)
 }
+function side(){
+  const a=totals(rows)
+  $('summary').className=a.value>9999999?'large':''
+  $('summary').innerHTML=`<small>Open value</small><strong>${money(a.value)}</strong><span>${a.open} active · ${money(a.won)} won</span>`
+  const queue=queueFor(rows),day=dayKey()
+  const line=r=>{
+    const due=r.due===day?'Today':r.due?date(new Date(r.due+'T12:00:00')):'Reply'
+    return `<button data-id="${r.id}" class="task">${icon(r.due?'time':'note',18)}<span><b>${esc(r.title)}</b><small>${esc(partner(r))}</small></span><em class="${r.due&&r.due<day?'late':''}">${r.due&&r.due<day?'Overdue':due}</em></button>`
+  }
+  $('next').innerHTML=`<div class="row"><h2>Follow-ups</h2><small>${queue.length} open</small></div>${queue.map(line).join('')||'<p>Open any active referral to set a follow-up date. Incoming requests appear here too.</p>'}`
+}
 function render(){
-  $('nav').innerHTML=['Referrals','Partners','Activity'].map(k=>`<button data-page="${k}" class="${page===k?'active':''}">${icon(k)}${k}</button>`).join('')
-  $('workspace').innerHTML=icon('sample')+(demo()?'Sample board':'My workspace')+icon('down',15)
-  $('title').textContent=page==='Referrals'?'Referral board':page
-  $('subtitle').textContent={Referrals:'Track the work you send and receive from partners.',Partners:'Your network, built from past referrals.',Activity:'Stage changes recorded in this browser.'}[page]
-  $('foot').textContent=demo()?'Sample data · Changes stay on this device.':'Saved in this browser only · Export before clearing site data.'
-  $('switch').textContent=demo()?'Open my workspace':'Explore sample board'
-  $('query').placeholder=page==='Partners'?'Search partners':'Search referrals'
-  const list=filtered(),won=list.filter(r=>r.stage==='Won')
-  const sum=a=>a.reduce((s,r)=>s+r.budget,0)
-  const stats=[['box','Total referrals',list.length],['circle','Pending',list.filter(r=>r.stage==='Pending').length],['pie','Open value',money(sum(list.filter(r=>stages.indexOf(r.stage)<2)))],['check','Won value',money(sum(won))]]
-  $('summary').innerHTML=stats.map(([i,k,v],j)=>`<div><span class="stat s${j}">${icon(i,23)}</span><div>${k}<strong>${v}</strong></div></div>`).join('')
-  $('tabs').innerHTML=['All','Sent','Received'].map(k=>`<button data-tab="${k}" class="${k===direction?'selected':''}">${k}</button>`).join('')
-  $('filters').innerHTML=icon('filter')+(service||order!=='Recent'?'Filtered':'Filter')
-  $('export').disabled=!list.length
+  $('nav').innerHTML=['Referrals','Partners','Activity'].map(k=>`<button data-page="${k}" aria-pressed="${page===k}">${icon(k)}${k}</button>`).join('')
+  $('workspace').innerHTML=`<i class="${demo()?'orange':''}"></i>${demo()?'Sample desk':'My desk'}${icon('down',15)}`
+  $('title').innerHTML=page==='Referrals'?'Referral <em>desk<svg viewBox="0 0 115 13" aria-hidden="true"><path d="M2 10Q48 -2 113 5Q64 5 9 13Z" fill="#e85930"/></svg></em>':page
+  $('foot').textContent=demo()?'Fictional sample data':'Stored only in this browser'
+  $('switch').textContent=demo()?'Open my workspace':'Explore sample desk'
+  const list=filtered(),kanban=board&&page==='Referrals'
+  $('spread').className='spread'+(kanban?' expanded':'')
+  $('tabs').innerHTML=['All','Sent','Received'].map(k=>`<button data-tab="${k}" aria-pressed="${k===direction}">${k}${k==='All'?`<small>${rows.length}</small>`:''}</button>`).join('')
+  const filters=[stage,service,order==='Recent'?'':order].filter(Boolean)
+  $('scope').innerHTML=filters.length?`<button class="plain" id="clear">${filters.join(' · ')} ${icon('close',15)}</button>`:''
+  if(filters.length)$('clear').onclick=()=>{stage=service='';order='Recent';render()}
+  $('filters').innerHTML=icon('filter')
+  $('layout').hidden=page!=='Referrals'
+  $('layout').innerHTML=icon(kanban?'list':'grid')
+  $('layout').title=kanban?'List view':'Board view'
+  $('layout').setAttribute('aria-label',$('layout').title)
+  side()
   let html=''
-  if(!list.length)html=`<div class="empty">${icon('box',40)}<h2>${rows.length?'No matches':'Start your first referral'}</h2><p>${rows.length?'Try clearing the filters.':'Create a brief for a trusted partner or import one they sent you.'}</p><button id="reset">${rows.length?'Clear filters':'New referral'}</button></div>`
-  else if(page==='Referrals'){
+  if(!list.length)html=`<div class="empty">${stamp({service:'Design'})}<h2>${rows.length?'No matches':'Start your first referral'}</h2><p>${rows.length?'Try a different search or clear the filters.':'Have work to pass on? Write a short brief. Got a partner message? Choose Import.'}</p><button id="reset">${rows.length?'Clear filters':'New referral'}</button></div>`
+  else if(kanban){
     html='<div class="board">'+stages.map((s,i)=>{
       const group=list.filter(r=>r.stage===s)
-      return `<section data-stage="${s}"><h3><i class="dot d${i}"></i>${s} <small>${group.length}</small></h3>
+      return `<section data-stage="${s}"><h3>${statusTag({stage:s})} <small>${group.length}</small></h3>
       ${group.map(card).join('')||'<div class="drop">No referrals</div>'}</section>`
     }).join('')+'</div>'
+  }else if(page==='Referrals'){
+    html='<div class="captions"><span>Project</span><span>Partner</span><span>Budget</span><span>Stage</span></div>'+list.map(card).join('')
   }else if(page==='Partners'){
     html='<div class="partners">'+[...new Set(list.map(partner))].map(name=>{
-      const a=list.filter(r=>partner(r)===name)
-      return `<button class="person" data-person="${esc(name)}">${avatar(name)}<strong>${esc(name)}</strong><span>${a.length} referral${a.length===1?'':'s'} · ${money(sum(a.filter(r=>r.stage==='Won')))} won</span></button>`
+      const a=totals(list.filter(r=>partner(r)===name))
+      return `<button class="person" data-person="${esc(name)}">${avatar(name)}<span><strong>${esc(name)}</strong><small>${a.sent} sent · ${a.received} received</small></span><span>${money(a.won)} won</span></button>`
     }).join('')+'</div>'
   }else{
-    html=list.flatMap(r=>r.history.map(h=>({...h,r}))).sort((a,b)=>b.updated-a.updated).map(({r,stage,updated})=>`<button class="event" data-id="${r.id}">${avatar(partner(r))}<strong>${esc(r.title)}</strong><span>${esc(partner(r))}</span><b>${stage}</b>${date(updated)}</button>`).join('')
+    html=list.flatMap(r=>r.history.map(h=>({...h,r}))).sort((a,b)=>b.updated-a.updated).map(({r,stage,updated})=>`<button class="event" data-id="${r.id}">${stamp(r)}<span><strong>${esc(r.title)}</strong><small>${esc(partner(r))}</small></span>${statusTag({stage})}<small>${date(updated)}</small></button>`).join('')
   }
   $('content').innerHTML=html
   if($('reset'))$('reset').onclick=()=>rows.length?navigate(page):create()
@@ -155,9 +199,10 @@ function create(){
     <div class="pair"><label>Service<select name="service">${options(services)}</select></label>
     <label>Budget (₹)<input name="budget" type="number" min="0" max="999999999" placeholder="Optional"></label></div>
     <label>Shared brief<textarea name="brief" rows="4" maxlength="600" required placeholder="Scope, timing and requirements"></textarea></label>
+    <label>Follow-up date · private, optional<input type="date" name="due" max="9999-12-31"></label>
     <label>Private note<input name="note" maxlength="500" placeholder="Only visible on your board"></label>
     <label class="consent"><input type="checkbox" required>I have permission to share this brief.</label>`,'Save & prepare message',data=>{
-    const row={...data,budget:Number(data.budget),id:crypto.randomUUID(),sent:true,stage:'Pending'}
+    const row={...data,to:data.to.trim(),from:data.from.trim(),title:data.title.trim(),budget:Number(data.budget),id:crypto.randomUUID(),sent:true,stage:'Pending'}
     try{unpack(encode(row))}catch{return toast('Fill out the project, both businesses and brief using visible text.')}
     navigate('Referrals')
     if(put(row))share(row)
@@ -168,6 +213,7 @@ function brief(r){
 }
 function detail(r){
   show(r.title,brief(r)+`<label>Stage<select name="stage">${options(stages,r.stage)}</select></label>
+   <label>Follow-up date · private<input type="date" name="due" value="${esc(r.due||'')}" max="9999-12-31"></label>
    <label>Private note<textarea rows="3" maxlength="500" name="note">${esc(r.note)}</textarea></label>
    <div class="row"><button type="button" id="delete" class="plain danger">Delete</button>
    <button type="button" id="send">${r.sent?'Share brief':'Prepare reply'}</button></div>
@@ -179,7 +225,7 @@ function detail(r){
     const data=Object.fromEntries(new FormData(modal.querySelector('form')))
     if(demo())return toast('Sharing is disabled for sample data. Create a new referral to start.')
     if(!r.sent && data.stage==='Pending')return toast('Choose Accepted, Won or Passed to reply.')
-    if(data.stage!==r.stage||data.note!==r.note){if(!put({...r,...data}))return}
+    if(data.stage!==r.stage||data.note!==r.note||data.due!==(r.due||'')){if(!put({...r,...data}))return}
     share({...r,...data})
   }
 }
@@ -188,9 +234,9 @@ function share(r){
   const message=(r.sent?`${r.from} has a project for ${r.to} — ${r.title}\n${r.brief}\n${r.budget?money(r.budget):'Open budget'} · ${r.service}\nCan you take this on?`:`${r.to} — ${r.title}\nDecision: ${r.stage}`)
   const link=location.protocol==='https:'?location.origin+location.pathname+'#':''
   const body=message+'\n\nOpen in Relaydesk or paste this message into Import:\n'+link+code
-  show(r.sent?'Share brief':'Share reply',`<p>Send this message to your partner in a trusted channel. Anyone with the code can read it. If the site is private, they can paste the message into their own copy of Relaydesk.</p>
+  show(r.sent?'Share brief':'Share reply',`<p>Send this message to your partner in a trusted channel. Anyone with the code can read it. They can open the link or paste the message into Import.</p>
   <textarea id="body" aria-label="Shareable message" readonly rows="8">${esc(body)}</textarea>
-  <p>${r.sent?'When they reply, use Import to update your board.':'Your partner must import this reply to update their board.'} Private notes are excluded.</p>`,'Copy message',async()=>{
+  <p>${r.sent?'When they reply, use Import to update your board.':'Your partner must import this reply to update their board.'} Private notes and follow-up dates are excluded.</p>`,'Copy message',async()=>{
     try{await navigator.clipboard.writeText(body);modal.close();toast('Copied. Send it to your partner.')}
     catch{$('body').select();toast('Select Copy from your device menu.')}
   })
@@ -207,9 +253,12 @@ function receive(input=''){
     }catch(e){toast(e.message)}
   })
 }
+
 $('nav').onclick=e=>{const a=e.target.closest('[data-page]');if(a)navigate(a.dataset.page)}
-$('tabs').onclick=e=>{if(e.target.dataset.tab){direction=e.target.dataset.tab;render()}}
-$('workspace').onclick=()=>show('Workspace',`<p>${demo()?'You are exploring a fictional board. Create or import a referral to use your own workspace.':'Your board is private to this browser. Switching boards keeps your data.'}</p>`,demo()?'Open my workspace':'Explore sample board',switchMode)
+$('tabs').onclick=e=>{const a=e.target.closest('[data-tab]');if(a){direction=a.dataset.tab;render()}}
+$('next').onclick=e=>{const a=e.target.closest('[data-id]');if(a)detail(rows.find(r=>r.id===a.dataset.id))}
+$('layout').onclick=()=>{board=!board;render()}
+$('workspace').onclick=()=>show('Switch workspace',`<p>${demo()?'You’re exploring fictional projects. Creating or importing a referral opens your personal desk.':'Your projects stay in this browser when you switch. Back them up before clearing site data.'}</p>`,demo()?'Open my workspace':'Explore sample desk',switchMode)
 $('switch').onclick=switchMode
 $('create').innerHTML=icon('plus')+'New referral'
 $('create').onclick=create
@@ -217,21 +266,84 @@ $('receive').innerHTML=icon('box')+'Import'
 $('receive').onclick=()=>receive()
 $('glass').innerHTML=icon('search')
 $('help').innerHTML=icon('help',21)
-$('help').onclick=()=>show('How Relaydesk works',`<h3>1. Send a brief</h3><p>Use New referral. Copy the message and send it to a trusted partner. Share only information you have permission to disclose.</p>
-<h3>2. Get a decision</h3><p>Your partner imports the message, selects a stage and copies a reply. Import that reply here. You can also record a decision manually by opening or dragging a card.</p>
-<h3>3. Track outcomes</h3><p>Open value includes pending and accepted budgets. Won value counts won budgets, not collected revenue. Figures follow the filters.</p>
-<p>Boards live in this browser. No accounts, automatic sync or identity checks. Export a CSV for reporting. Clearing browser data erases your board.</p>`,'Got it',()=>modal.close())
+$('help').onclick=()=>show('How to use Relaydesk',`<h3>1. Pass along a project</h3><p>Choose New referral. Share the copied message with a trusted partner. Keep names and confidential details out of the brief.</p>
+<h3>2. Exchange a decision</h3><p>Your partner opens the link or chooses Import. They select a stage and copy a reply. Import it here to update your desk. You can also change the stage yourself.</p>
+<h3>3. Stay in touch</h3><p>Set a private follow-up date on any open project. Check Follow-ups when you return. No background notifications are sent.</p>
+<h3>Keep your records</h3><p>Use the menu in the top corner for backups. All data stays in this browser until you share it. Press / to search, N for a new referral, or Escape to close a dialog.</p>`,'Got it',()=>modal.close())
 $('query').oninput=render
-$('filters').onclick=()=>show('Filter & sort',`<label>Service<select name="service">${options(['All services',...services],service)}</select></label><label>Sort by<select name="order">${options(['Recent','Highest budget'],order)}</select></label>`,'Apply filters',d=>{
-  service=d.service==='All services'?'':d.service;order=d.order;modal.close();render()
+$('filters').onclick=()=>show('Filter & sort',`<label>Stage<select name="stage">${options(['All stages',...stages],stage)}</select></label><label>Service<select name="service">${options(['All services',...services],service)}</select></label><label>Sort by<select name="order">${options(['Recent','Highest budget'],order)}</select></label>`,'Apply filters',d=>{
+  stage=d.stage==='All stages'?'':d.stage;service=d.service==='All services'?'':d.service;order=d.order;modal.close();render()
 })
-$('export').innerHTML=icon('export')
-$('export').onclick=()=>{
+function download(body,type,name){
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob(['\ufeff',csv(filtered())],{type:'text/csv;charset=utf-8'}))
-  a.download=`relaydesk-${mode}.csv`;a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+  a.href=URL.createObjectURL(new Blob([body],{type}))
+  a.download=`relaydesk-${mode}-${dayKey()}.${name}`;a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
+const repo='https://github.com/PreethamG5/relaydesk'
+function feedback(){
+  const stats=totals(rows)
+  show('Share feedback',`<p>Open a draft on GitHub. Review it before posting publicly. Omit names, private briefs and contact details.</p>
+    <label>Feedback type<select id="kind">${options(['Feature request','Bug report','Usage story'])}</select></label>
+    ${demo()?'<p>Sample workspace figures are always excluded.</p>':`<label class="consent"><input type="checkbox" id="include">Include desk totals (${stats.sent} sent, ${stats.received} received, ${stats.wins} won). These are self-reported counts.</label>`}
+    <a class="button primary" target="_blank" rel="noopener noreferrer" id="issue">Review draft on GitHub</a>`)
+  const draft=()=>{
+    const kind=$('kind').value
+    const q=kind==='Bug report'?'Browser and device:\n\nSteps to reproduce with fictional data:\n\nExpected:\n\nActual:':kind==='Usage story'?'How I use Relaydesk:\n\nWhat changed for my business:\n\nWhat I still need:':'Problem I am trying to solve:\n\nHow I handle it now:\n\nSuggested improvement:'
+    const amounts=!demo()&&$('include').checked?`\n\nSelf-reported desk totals: ${stats.sent} sent, ${stats.received} received, ${stats.wins} won.`:''
+    $('issue').href=repo+'/issues/new?'+new URLSearchParams({title:kind+' · ',body:'Relaydesk v1.1.0\n\n'+q+amounts})
+  }
+  $('kind').onchange=draft
+  if(!demo())$('include').onchange=draft
+  draft()
+}
+function about(){
+  show('Relaydesk 1.1',`<p>Our postal edition puts briefs, replies and follow-ups on one desk.</p><h3>New in this release</h3><p>Scan the list or switch to the draggable board. Schedule follow-ups, review local totals and back up your workspace.</p><p>Existing projects and RD1 messages still work. Your records stay on this device.</p><a href="${repo}/releases" target="_blank" rel="noopener">Release notes on GitHub</a>`,'Back to desk',()=>modal.close())
+}
+function toolsMenu(){
+  const a=totals(rows)
+  show('Desk tools',`<p>${demo()?'You’re viewing sample projects. Switch to your personal desk to back up or restore data.':'Local data only. A backup includes unencrypted private notes and project history. Store it privately.'}</p>
+  ${demo()?'<button type="button" id="personal">Open my workspace</button>':'<button type="button" id="backup">Download JSON backup</button><button type="button" id="restore">Restore from backup</button>'}
+  <button type="button" id="guide">How it works</button><button type="button" id="report">Export current results as CSV (${filtered().length})</button>
+  <h3>${demo()?'Sample':'Personal'} desk totals</h3>
+  <p>${a.partners} partners · ${a.sent} sent · ${a.received} received · ${a.wins} won. Open value includes pending and accepted work. Won value is a budget estimate.</p>
+  <div class="row"><button type="button" class="plain" id="suggest">Share feedback</button><a href="${repo}" target="_blank" rel="noopener">Source code</a><button type="button" class="plain" id="release">v1.1.0</button></div>`)
+  if(demo())$('personal').onclick=()=>{switchMode();toolsMenu()}
+  else{
+    $('backup').onclick=()=>download(archive(rows),'application/json','json')
+    $('restore').onclick=restoreDialog
+  }
+  $('report').onclick=()=>download('\ufeff'+csv(filtered()),'text/csv;charset=utf-8','csv')
+  $('suggest').onclick=feedback
+  $('guide').onclick=$('help').onclick
+  $('release').onclick=about
+}
+function restoreDialog(){
+  show('Restore a backup',`<p>Only new referrals are added. Existing projects, including later edits, are left untouched. Choose your own Relaydesk JSON file.</p><input aria-label="Backup file" type="file" accept=".json,application/json" id="file" required>`,'Preview restore',async()=>{
+    const field=$('file'),file=field.files[0]
+    try{
+      check(file && file.size<=24*1024*1024,'Choose a JSON file under 24 MB.')
+      const text=await file.text()
+      if(!modal.open || field!==$('file') || demo())return
+      const {fresh,skipped}=recover(text,rows)
+      check(fresh.length,'Nothing to add. All records are already here or the file is empty.')
+      show('Review restore',`<p>Add ${fresh.length} referrals to your personal desk. ${skipped} existing records will be skipped. No data leaves this device.</p>`,'Add referrals',()=>{
+        navigate('Referrals')
+        if(save([...rows,...fresh]))toast('Backup merged into your desk')
+      })
+    }catch(e){toast(e instanceof SyntaxError?'This file is not valid JSON.':e.message)}
+  })
+}
+$('feedback').onclick=feedback
+$('about').onclick=about
+$('settings').innerHTML=icon('settings',22)
+$('settings').onclick=toolsMenu
+window.onkeydown=e=>{
+  if(modal.open||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,textarea,select,[contenteditable]'))return
+  if(e.key==='/'){e.preventDefault();$('query').focus()}
+  if(e.key==='n'){e.preventDefault();create()}
+}
+
 const content=$('content')
 content.onclick=e=>{
   const a=e.target.closest('button')
@@ -264,7 +376,8 @@ function openMessage(){
   }
 }
 window.onhashchange=openMessage
-window.onstorage=e=>{if(e.key===db+mode){modal.close();load();render();toast('Updated from another tab')}}
+window.onfocus=()=>{if(!modal.open)side()}
+window.onstorage=e=>{if(e.key===db+mode||e.key===null){modal.close();load();render();toast('Updated from another tab')}}
 try{mode=localStorage.getItem(db+'mode')||'demo';load();render();openMessage()}catch(e){
   $('content').textContent='Relaydesk needs local browser storage. Open in a regular browser with site data enabled.'
   console.error(e)
